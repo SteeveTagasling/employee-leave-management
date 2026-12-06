@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Accounts | Public Service Leave</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="min-h-screen bg-slate-50 font-sans text-slate-900">
+    <div id="site-navbar"></div>
+
+    <main class="mx-auto max-w-screen-2xl space-y-4 p-4 sm:p-6">
+      <div>
+        <p class="text-sm text-slate-500">Administration / Accounts</p>
+        <h1 class="mt-2 text-xl font-semibold">Accounts</h1>
+        <p class="mt-1 text-sm text-slate-500">Review system access accounts and their current status.</p>
+      </div>
+      <p id="page-error" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
+
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+          <p id="account-count" class="text-sm text-slate-500">Loading accounts…</p>
+          <input id="account-search" class="w-full max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Search name or employee no.">
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse text-left [&_th]:bg-slate-100 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500 [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-3 [&_td]:py-2.5 [&_td]:text-sm">
+            <thead><tr><th>Account holder</th><th>Username</th><th>Employee number</th><th>Role</th><th>Account status</th><th>Created</th></tr></thead>
+            <tbody id="accounts-body"><tr><td colspan="6" class="py-10 text-center text-slate-400">Loading accounts…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <p class="text-xs leading-5 text-slate-500">Account creation and password resets are not included yet. For now, accounts are provisioned by an administrator in MySQL.</p>
+    </main>
+
+    <script src="./assets/js/api.js"></script>
+    <script src="./assets/js/layout.js"></script>
+    <script src="./assets/js/navbar.js"></script>
+    <script src="./assets/js/accounts.js"></script>
+  </body>
+</html>

@@ -1,0 +1,69 @@
+<header class="bg-[#102a56] text-white shadow-md">
+  <div class="relative flex w-full flex-wrap items-center gap-4 py-px pl-px pr-4 sm:pl-px sm:pr-6">
+    <a class="flex shrink-0 items-center gap-2 bg-white px-2.5 py-1 shadow-[0_2px_6px_rgba(0,0,0,0.28)] ring-1 ring-white/80" href="./dashboard.html">
+      <img
+        src="./assets/images/doj_logo.jpg"
+        alt="Department of Justice logo"
+        class="h-9 w-9 rounded-full bg-white object-contain p-0.5"
+      >
+      <span class="font-serif text-sm leading-tight text-[#102a56]">
+        DEPARTMENT OF JUSTICE
+        <span class="block font-serif text-[10px] font-medium tracking-wide text-[#706f6f]">
+          TAGBILARAN CITY, BOHOL
+        </span>
+      </span>
+    </a>
+
+    <nav class="flex flex-1 flex-wrap items-center gap-1 sm:ml-5" aria-label="Main navigation">
+      <a
+        class="rounded-md px-2.5 py-1.5 text-xs text-white/80 transition hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:font-medium aria-[current=page]:text-white"
+        href="./dashboard.html"
+        data-page="dashboard"
+      >Overview</a>
+      <a
+        class="rounded-md px-2.5 py-1.5 text-xs text-white/80 transition hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:font-medium aria-[current=page]:text-white"
+        href="./employees.html"
+        data-page="employees"
+      >Employee Records</a>
+      <a
+        class="rounded-md px-2.5 py-1.5 text-xs text-white/80 transition hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:font-medium aria-[current=page]:text-white"
+        href="./attendance.html"
+        data-page="attendance"
+      >Attendance</a>
+      <a
+        class="rounded-md px-2.5 py-1.5 text-xs text-white/80 transition hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:font-medium aria-[current=page]:text-white"
+        href="./accounts.html"
+        data-page="accounts"
+      >Accounts</a>
+      <a
+        class="rounded-md px-2.5 py-1.5 text-xs text-white/80 transition hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:font-medium aria-[current=page]:text-white"
+        href="./leave.html"
+        data-page="leave"
+      >Leave Records</a>
+    </nav>
+
+    <div class="relative ml-auto">
+      <button
+        id="profile-menu-toggle"
+        type="button"
+        class="flex items-center gap-1 rounded-md p-2 text-white transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/70"
+        aria-label="Open account menu"
+        aria-haspopup="true"
+        aria-expanded="false"
+        aria-controls="profile-menu"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v10m6.36-6.36a9 9 0 1 1-12.72 0" />
+        </svg>
+        <svg class="h-3 w-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+          <path d="m2 4 4 4 4-4z" />
+        </svg>
+      </button>
+
+      <div id="profile-menu" class="absolute right-0 top-full z-50 mt-2 hidden min-w-40 overflow-hidden rounded-md border border-slate-200 bg-white py-1 text-sm text-slate-700 shadow-lg">
+        <a class="block px-4 py-2.5 hover:bg-blue-50 hover:text-blue-900" href="./profile.html">Profile</a>
+        <button class="block w-full px-4 py-2.5 text-left hover:bg-blue-50 hover:text-blue-900" data-logout>Log out</button>
+      </div>
+    </div>
+  </div>
+</header>

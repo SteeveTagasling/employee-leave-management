@@ -1,0 +1,193 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/config.php';
+
+header('Content-Type: application/json; charset=utf-8');
+// Local Flutter/web development. Restrict this origin list when you add a web client.
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Headers: Authorization, Content-Type');
+header('Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+
+function reply(int $status, array $data): never
+{
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function input(): array
+{
+    $data = json_decode(file_get_contents('php://input') ?: '', true);
+    if (!is_array($data)) reply(400, ['error' => 'Request body must be a JSON object.']);
+    return $data;
+}
+
+function bearerToken(): ?string
+{
+    $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if (!$header && function_exists('getallheaders')) {
+        $headers = getallheaders();
+        $header = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+    }
+    return preg_match('/^Bearer\s+(.+)$/i', trim($header), $m) ? $m[1] : null;
+}
+
+function currentUser(): array
+{
+    $token = bearerToken();
+    if (!$token) reply(401, ['error' => 'Bearer token required.']);
+    $stmt = db()->prepare('SELECT u.id, u.username, u.employee_id, e.employee_no, COALESCE(e.full_name, u.display_name, u.username) AS full_name, u.role FROM api_tokens t JOIN users u ON u.id=t.user_id LEFT JOIN employee_records e ON e.id=u.employee_id WHERE t.token_hash=? AND t.expires_at > NOW()');
+    $stmt->execute([hash('sha256', $token)]);
+    $user = $stmt->fetch();
+    if (!$user) reply(401, ['error' => 'Token is invalid or expired.']);
+    return $user;
+}
+
+function requireAdmin(array $user): void
+{
+    if ($user['role'] !== 'admin') reply(403, ['error' => 'Administrator access required.']);
+}
+
+function employeeLeaveRow(): string
+{
+    return 'SELECT l.id, l.employee_id, employee.employee_no, employee.full_name, l.leave_type, l.start_date, l.end_date, l.reason, l.created_by, COALESCE(creator_employee.full_name, creator.display_name, creator.username) AS created_by_name, l.created_at FROM employee_leaves l JOIN employee_records employee ON employee.id=l.employee_id JOIN users creator ON creator.id=l.created_by LEFT JOIN employee_records creator_employee ON creator_employee.id=creator.employee_id';
+}
+
+try {
+    $method = $_SERVER['REQUEST_METHOD'];
+    $path = trim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/', '/');
+    // Supports both /api/login and /login when api/index.php is the web root.
+    $segments = explode('/', $path);
+    $route = strtolower((string) end($segments));
+
+    if ($route === 'login' && $method === 'POST') {
+        $body = input();
+        $loginName = trim((string)($body['employee_no'] ?? $body['username'] ?? ''));
+        $password = (string)($body['password'] ?? '');
+        if ($loginName === '' || $password === '') reply(422, ['error' => 'username or employee number and password are required.']);
+        $stmt = db()->prepare('SELECT u.id, u.username, u.employee_id, e.employee_no, COALESCE(e.full_name, u.display_name, u.username) AS full_name, u.role, u.password_hash FROM users u LEFT JOIN employee_records e ON e.id=u.employee_id WHERE (u.username=? OR e.employee_no=?) AND u.is_active=1');
+        $stmt->execute([$loginName, $loginName]);
+        $user = $stmt->fetch();
+        if (!$user || !password_verify($password, $user['password_hash'])) reply(401, ['error' => 'Invalid employee number or password.']);
+        $token = bin2hex(random_bytes(32));
+        $expires = (new DateTimeImmutable('now'))->modify('+' . TOKEN_LIFETIME_DAYS . ' days')->format('Y-m-d H:i:s');
+        db()->prepare('INSERT INTO api_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)')->execute([$user['id'], hash('sha256', $token), $expires]);
+        unset($user['password_hash']);
+        reply(200, ['token' => $token, 'expires_at' => $expires, 'user' => $user]);
+    }
+
+    if ($route === 'logout' && $method === 'POST') {
+        $user = currentUser();
+        db()->prepare('DELETE FROM api_tokens WHERE token_hash=?')->execute([hash('sha256', (string)bearerToken())]);
+        reply(200, ['message' => 'Signed out.']);
+    }
+
+    $user = currentUser();
+    if ($route === 'me' && $method === 'GET') reply(200, ['user' => $user]);
+
+    if ($route === 'users' && $method === 'GET') {
+        requireAdmin($user);
+        $stmt = db()->query('SELECT u.id, u.username, u.employee_id, e.employee_no, COALESCE(e.full_name, u.display_name, u.username) AS full_name, u.role, u.is_active, u.created_at FROM users u LEFT JOIN employee_records e ON e.id=u.employee_id ORDER BY full_name');
+        reply(200, ['users' => $stmt->fetchAll()]);
+    }
+
+    if ($route === 'employees' && $method === 'GET') {
+        requireAdmin($user);
+        $stmt = db()->query("SELECT e.id, e.employee_no, e.full_name, e.email, e.phone_number, e.department, e.job_title, e.date_hired, e.employment_status, COALESCE(u.role, 'unassigned') AS role, u.is_active AS account_is_active FROM employee_records e LEFT JOIN users u ON u.employee_id=e.id WHERE u.id IS NULL OR u.role='employee' ORDER BY e.full_name");
+        reply(200, ['employees' => $stmt->fetchAll()]);
+    }
+
+    if ($route === 'employees' && $method === 'POST') {
+        requireAdmin($user);
+
+        $body = input();
+        $employeeNo = trim((string)($body['employee_no'] ?? ''));
+        $fullName = trim((string)($body['full_name'] ?? ''));
+        $email = trim((string)($body['email'] ?? ''));
+        $phoneNumber = trim((string)($body['phone_number'] ?? ''));
+        $department = trim((string)($body['department'] ?? ''));
+        $jobTitle = trim((string)($body['job_title'] ?? ''));
+        $dateHired = trim((string)($body['date_hired'] ?? ''));
+        $employmentStatus = strtolower(trim((string)($body['employment_status'] ?? 'active')));
+        $validDate = static fn(string $date): bool => (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+            && DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') === $date;
+
+        if ($employeeNo === '' || $fullName === ''
+            || strlen($employeeNo) > 40 || strlen($fullName) > 150
+            || strlen($email) > 254 || strlen($phoneNumber) > 40
+            || strlen($department) > 120 || strlen($jobTitle) > 120
+            || ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL))
+            || ($dateHired !== '' && !$validDate($dateHired))
+            || !in_array($employmentStatus, ['active', 'inactive'], true)) {
+            reply(422, ['error' => 'Provide a valid employee number and name. Check the email, date, and status fields.']);
+        }
+
+        try {
+            $insert = db()->prepare('INSERT INTO employee_records (employee_no, full_name, email, phone_number, department, job_title, date_hired, employment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            $insert->execute([
+                $employeeNo,
+                $fullName,
+                $email !== '' ? $email : null,
+                $phoneNumber !== '' ? $phoneNumber : null,
+                $department !== '' ? $department : null,
+                $jobTitle !== '' ? $jobTitle : null,
+                $dateHired !== '' ? $dateHired : null,
+                $employmentStatus,
+            ]);
+        } catch (PDOException $exception) {
+            if ($exception->getCode() === '23000') {
+                reply(409, ['error' => 'That employee number already exists.']);
+            }
+            throw $exception;
+        }
+
+        $employeeId = (int)db()->lastInsertId();
+        $employeeQuery = db()->prepare("SELECT id, employee_no, full_name, email, phone_number, department, job_title, date_hired, employment_status, 'unassigned' AS role, NULL AS account_is_active FROM employee_records WHERE id=?");
+        $employeeQuery->execute([$employeeId]);
+        reply(201, ['employee' => $employeeQuery->fetch()]);
+    }
+
+    if ($route === 'leaves' && $method === 'GET') {
+        requireAdmin($user);
+        $stmt = db()->query(employeeLeaveRow() . ' ORDER BY l.start_date DESC, l.created_at DESC');
+        reply(200, ['leaves' => $stmt->fetchAll()]);
+    }
+
+    if ($route === 'leaves' && $method === 'POST') {
+        requireAdmin($user);
+
+        $body = input();
+        $employeeId = (int)($body['employee_id'] ?? 0);
+        $leaveTypes = ['annual', 'sick', 'maternity', 'paternity', 'unpaid', 'other'];
+        $leaveType = strtolower(trim((string)($body['leave_type'] ?? '')));
+        $startDate = (string)($body['start_date'] ?? '');
+        $endDate = (string)($body['end_date'] ?? '');
+        $reason = trim((string)($body['reason'] ?? ''));
+        $validDate = static fn(string $date): bool => (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+            && DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') === $date;
+
+        if ($employeeId < 1 || !in_array($leaveType, $leaveTypes, true)
+            || !$validDate($startDate) || !$validDate($endDate)
+            || $endDate < $startDate || $reason === '') {
+            reply(422, ['error' => 'Select an employee and provide a valid leave type, date range, and reason.']);
+        }
+
+        $employeeStmt = db()->prepare("SELECT employee.id FROM employee_records employee LEFT JOIN users account ON account.employee_id=employee.id WHERE employee.id=? AND employee.employment_status='active' AND (account.id IS NULL OR account.role='employee')");
+        $employeeStmt->execute([$employeeId]);
+        if (!$employeeStmt->fetch()) reply(404, ['error' => 'Active employee record not found.']);
+
+        $insertStmt = db()->prepare('INSERT INTO employee_leaves (employee_id, created_by, leave_type, start_date, end_date, reason) VALUES (?, ?, ?, ?, ?, ?)');
+        $insertStmt->execute([$employeeId, $user['id'], $leaveType, $startDate, $endDate, $reason]);
+
+        $leaveId = (int)db()->lastInsertId();
+        $leaveStmt = db()->prepare(employeeLeaveRow() . ' WHERE l.id=?');
+        $leaveStmt->execute([$leaveId]);
+        reply(201, ['leave' => $leaveStmt->fetch()]);
+    }
+
+    reply(404, ['error' => 'Endpoint not found.']);
+} catch (Throwable $e) {
+    error_log((string)$e);
+    reply(500, ['error' => 'Server error. Check the PHP error log for details.']);
+}
