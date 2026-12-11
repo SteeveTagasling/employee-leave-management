@@ -1,6 +1,4 @@
-// Override this in local development if the API uses another host or port.
-// Example: localStorage.setItem('apiBase', 'http://10.0.2.2:8000')
-const API_BASE = (localStorage.getItem('apiBase') || 'http://localhost:8000')
+const API_BASE = (localStorage.getItem('apiBase') || 'http://127.0.0.1:8000')
   .replace(/\/$/, '');
 
 const session = {

@@ -17,20 +17,73 @@
       </div>
       <p id="page-error" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
 
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="sr-only" for="account-search">Search accounts</label>
+        <input id="account-search" class="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Search name or employee no.">
+        <button id="add-account-button" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-[#102a56] px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-900">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Add Account</span>
+        </button>
+      </div>
+
       <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
-          <p id="account-count" class="text-sm text-slate-500">Loading accounts…</p>
-          <input id="account-search" class="w-full max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Search name or employee no.">
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full border-collapse text-left [&_th]:bg-slate-100 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500 [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-3 [&_td]:py-2.5 [&_td]:text-sm">
-            <thead><tr><th>Account holder</th><th>Username</th><th>Employee number</th><th>Role</th><th>Account status</th><th>Created</th></tr></thead>
-            <tbody id="accounts-body"><tr><td colspan="6" class="py-10 text-center text-slate-400">Loading accounts…</td></tr></tbody>
-          </table>
+        <div id="account-tabs" class="flex flex-wrap gap-1 border-b border-slate-200 px-3 pt-3" role="tablist" aria-label="Accounts by role"></div>
+        <div id="account-tab-panes">
+          <p class="py-10 text-center text-slate-400">Loading accounts…</p>
         </div>
       </section>
-      <p class="text-xs leading-5 text-slate-500">Account creation and password resets are not included yet. For now, accounts are provisioned by an administrator in MySQL.</p>
     </main>
+
+    <div id="account-modal" class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+      <section class="my-auto w-full max-w-md overflow-hidden rounded-none bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-4 bg-[#102a56] px-5 py-4 text-white">
+          <div>
+            <h2 id="account-modal-title" class="text-lg font-semibold">Create Employee Account</h2>
+            <p id="account-modal-description" class="mt-1 text-sm text-blue-100">Link a login account to an employee record.</p>
+          </div>
+          <button id="close-account-modal" type="button" class="rounded px-2 text-xl text-white/80 hover:bg-white/10" aria-label="Close form">&times;</button>
+        </div>
+
+        <form id="account-form" class="space-y-4 p-5">
+          <div id="account-form-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></div>
+
+          <div id="account-employee-field">
+            <label class="block text-sm font-medium text-slate-700" for="account-employee-id">
+              Employee
+              <select id="account-employee-id" name="employee_id" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
+                <option value="">Loading employees…</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="block text-sm font-medium text-slate-700" for="account-username">
+            Username
+            <input id="account-username" name="username" minlength="3" maxlength="60" pattern="[A-Za-z0-9._-]+" autocomplete="off" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="Enter a username">
+          </label>
+
+          <label class="block text-sm font-medium text-slate-700" for="account-password">
+            <span id="account-password-label">Initial password</span>
+            <input id="account-password" name="password" type="password" minlength="8" maxlength="200" autocomplete="new-password" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="At least 8 characters">
+          </label>
+          <p id="account-password-help" class="hidden -mt-3 text-xs text-slate-500">Leave blank to keep the current password.</p>
+
+          <label id="account-status-field" class="hidden block text-sm font-medium text-slate-700" for="account-status">
+            Account status
+            <select id="account-status" name="is_active" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
+              <option value="1">Active</option>
+              <option value="0">Inactive</option>
+            </select>
+          </label>
+
+          <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <button id="cancel-account-form" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button id="save-account" type="submit" class="rounded-lg bg-[#102a56] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60">Create account</button>
+          </div>
+        </form>
+      </section>
+    </div>
 
     <script src="./assets/js/api.js"></script>
     <script src="./assets/js/layout.js"></script>

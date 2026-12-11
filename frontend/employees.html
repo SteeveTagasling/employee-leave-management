@@ -52,23 +52,25 @@
           </div>
 
           <div class="overflow-x-auto">
-            <table class="w-full min-w-[600px] border-collapse text-left text-xs">
-              <thead class="bg-[#102a56] text-xs uppercase tracking-wide text-white">
+            <table class="w-full min-w-[900px] border-collapse text-left text-xs">
+              <thead class="bg-[#102a56] text-xs tracking-wide text-white">
                 <tr>
                   <th class="px-3 py-2.5 font-medium text-white/90">
                     <button class="flex items-center gap-2 transition hover:text-white" data-sort="employee_no">Employee No. <span class="text-blue-200" data-sort-indicator="employee_no">↕</span></button>
                   </th>
                   <th class="px-3 py-2.5 font-medium text-white/90">
-                    <button class="flex items-center gap-2 transition hover:text-white" data-sort="full_name">Employee <span class="text-blue-200" data-sort-indicator="full_name">↕</span></button>
+                    <button class="flex items-center gap-2 transition hover:text-white" data-sort="full_name">Employee Name <span class="text-blue-200" data-sort-indicator="full_name">↕</span></button>
                   </th>
+                  <th class="px-3 py-2.5 font-medium text-white/90">Position</th>
                   <th class="px-3 py-2.5 font-medium text-white/90">
-                    <button class="flex items-center gap-2 transition hover:text-white" data-sort="department">Department <span class="text-blue-200" data-sort-indicator="department">↕</span></button>
+                    <button class="flex items-center gap-2 transition hover:text-white" data-sort="department">Station <span class="text-blue-200" data-sort-indicator="department">↕</span></button>
                   </th>
                   <th class="px-3 py-2.5 font-medium text-white/90">Status</th>
+                  <th class="px-3 py-2.5 font-medium text-white/90">Actions</th>
                 </tr>
               </thead>
               <tbody id="employees-body" class="divide-y divide-blue-100/70 text-slate-700">
-                <tr><td colspan="4" class="px-4 py-10 text-center text-slate-500">Loading employee records…</td></tr>
+                <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">Loading employee records…</td></tr>
               </tbody>
             </table>
           </div>
@@ -86,18 +88,18 @@
 
     <div
       id="employee-modal"
-      class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-blue-950/50 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-slate-950/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="employee-modal-title"
     >
-      <section class="my-auto w-full max-w-xl overflow-hidden rounded-xl border border-blue-100 bg-white shadow-2xl">
-        <div class="flex items-start justify-between gap-4 bg-gradient-to-r from-[#102a56] to-blue-800 px-5 py-4 text-white">
+      <section class="my-auto w-full max-w-xl overflow-hidden bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-4 bg-[#102a56] px-5 py-4 text-white">
           <div>
-            <h2 id="employee-modal-title" class="text-xl font-semibold">Add Employee Record</h2>
-            <p class="mt-1 text-sm text-blue-100">Enter the employee's personnel and employment details.</p>
+            <h2 id="employee-modal-title" class="text-lg font-semibold">Add Employee Record</h2>
+            <p id="employee-modal-description" class="mt-1 text-sm text-blue-100">Enter the employee's personnel and employment details.</p>
           </div>
-          <button id="close-employee-modal" type="button" class="rounded-md px-2 py-1 text-2xl leading-none text-white/80 hover:bg-white/10 hover:text-white" aria-label="Close form">&times;</button>
+          <button id="close-employee-modal" type="button" class="rounded px-2 text-xl text-white/80 hover:bg-white/10" aria-label="Close form">&times;</button>
         </div>
 
         <form id="employee-form" class="space-y-4 p-5">
@@ -113,8 +115,8 @@
               <input id="full-name" name="full_name" maxlength="150" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="Employee's full name">
             </label>
             <label class="text-sm font-medium text-slate-700" for="department">
-              Department
-              <input id="department" name="department" maxlength="120" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="Department">
+              Station
+              <input id="department" name="department" maxlength="120" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="Station">
             </label>
             <label class="text-sm font-medium text-slate-700" for="job-title">
               Position / job title
@@ -129,7 +131,7 @@
               <input id="phone-number" name="phone_number" maxlength="40" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="Phone number">
             </label>
             <label class="text-sm font-medium text-slate-700" for="date-hired">
-              Date hired
+              Date of Assumption
               <input id="date-hired" name="date_hired" type="date" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
             </label>
             <label class="text-sm font-medium text-slate-700" for="employment-status">
@@ -144,6 +146,30 @@
           <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
             <button id="cancel-employee-form" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">Cancel</button>
             <button id="save-employee" type="submit" class="rounded-lg bg-[#102a56] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-900 disabled:cursor-wait disabled:opacity-60">Save employee record</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div id="assign-leave-modal" class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="assign-leave-title">
+      <section class="my-auto w-full max-w-lg overflow-hidden bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-4 bg-[#102a56] px-5 py-4 text-white">
+          <div>
+            <h2 id="assign-leave-title" class="text-lg font-semibold">Assign Leave Types</h2>
+            <p id="assign-leave-employee-name" class="mt-1 text-sm text-blue-100"></p>
+          </div>
+          <button id="close-assign-leave-modal" type="button" class="rounded px-2 text-xl text-white/80 hover:bg-white/10" aria-label="Close leave assignment">&times;</button>
+        </div>
+        <form id="assign-leave-form" class="space-y-4 p-5">
+          <div id="assign-leave-error" class="hidden rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert"></div>
+          <div id="assign-leave-success" class="hidden rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status"></div>
+          <p class="text-sm text-slate-600">Select eligible leave types and set the allowed days for each.</p>
+          <div id="assign-leave-options" class="max-h-72 space-y-2 overflow-y-auto">
+            <p class="py-6 text-center text-sm text-slate-400">Loading leave types…</p>
+          </div>
+          <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <button id="cancel-assign-leave" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button id="save-assign-leave" type="submit" class="rounded-lg bg-[#102a56] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60">Save assignments</button>
           </div>
         </form>
       </section>

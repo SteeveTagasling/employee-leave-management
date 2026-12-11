@@ -1,5 +1,9 @@
-const formatShortDate = date => new Date(`${date}T00:00:00`)
-  .toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const formatFullDate = date => new Date(`${date}T00:00:00`)
+  .toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric'
+  });
 
 const titleCase = value => String(value || '')
   .replaceAll('_', ' ')
@@ -25,8 +29,16 @@ function renderRecentLeaves(leaves) {
         <span class="text-xs text-slate-400">${escapeHTML(leave.employee_no)}</span>
       </td>
       <td>${escapeHTML(titleCase(leave.leave_type))}</td>
-      <td>${formatShortDate(leave.start_date)} – ${formatShortDate(leave.end_date)}</td>
-      <td>${escapeHTML(leave.created_by_name)}</td>
+      <td>
+        <span class="inline-block whitespace-nowrap bg-green-50 px-2 py-1 text-black">
+          ${formatFullDate(leave.start_date)}
+        </span>
+      </td>
+      <td>
+        <span class="inline-block whitespace-nowrap bg-yellow-50 px-2 py-1 text-black">
+          ${formatFullDate(leave.end_date)}
+        </span>
+      </td>
     </tr>`).join('');
 }
 
@@ -50,8 +62,8 @@ function renderUpcomingLeaves(leaves, today) {
         <p class="text-xs text-slate-500">${escapeHTML(titleCase(leave.leave_type))}</p>
       </div>
       <span class="whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">
-        ${formatShortDate(leave.start_date)}${leave.start_date !== leave.end_date
-          ? ` – ${formatShortDate(leave.end_date)}`
+        ${formatFullDate(leave.start_date)}${leave.start_date !== leave.end_date
+          ? ` – ${formatFullDate(leave.end_date)}`
           : ''}
       </span>
     </div>`).join('');

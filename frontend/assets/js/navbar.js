@@ -71,7 +71,6 @@ function bindLogoutButton() {
     try {
       await api('/logout', { method: 'POST' });
     } catch {
-      // Clear local credentials even if the API cannot be reached.
     }
 
     session.clear();

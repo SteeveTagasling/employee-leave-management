@@ -2,7 +2,7 @@ CREATE DATABASE IF NOT EXISTS employee_leave_management
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE employee_leave_management;
 
-CREATE TABLE employee_records (
+CREATE TABLE IF NOT EXISTS employee_records (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   employee_no VARCHAR(40) NOT NULL UNIQUE,
   full_name VARCHAR(150) NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE employee_records (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   employee_id BIGINT UNSIGNED NULL,
   username VARCHAR(60) NOT NULL UNIQUE,
@@ -28,7 +28,7 @@ CREATE TABLE users (
   CONSTRAINT fk_users_employee_record FOREIGN KEY (employee_id) REFERENCES employee_records(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
-CREATE TABLE api_tokens (
+CREATE TABLE IF NOT EXISTS api_tokens (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT UNSIGNED NOT NULL,
   token_hash CHAR(64) NOT NULL UNIQUE,
@@ -38,11 +38,65 @@ CREATE TABLE api_tokens (
   INDEX idx_tokens_expiry (expires_at)
 ) ENGINE=InnoDB;
 
-CREATE TABLE employee_leaves (
+CREATE TABLE IF NOT EXISTS leave_types (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL UNIQUE,
+  points DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+SET @leave_type_points_exists = (
+  SELECT COUNT(*)
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'leave_types'
+    AND COLUMN_NAME = 'points'
+);
+
+SET @leave_type_points_statement = IF(
+  @leave_type_points_exists = 0,
+  'ALTER TABLE leave_types ADD COLUMN points DECIMAL(6,2) NOT NULL DEFAULT 0.00 AFTER name',
+  'SELECT 1'
+);
+
+PREPARE leave_type_points_migration FROM @leave_type_points_statement;
+EXECUTE leave_type_points_migration;
+DEALLOCATE PREPARE leave_type_points_migration;
+
+CREATE TABLE IF NOT EXISTS employee_leave_types (
+  employee_id BIGINT UNSIGNED NOT NULL,
+  leave_type_id BIGINT UNSIGNED NOT NULL,
+  days_allowed SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (employee_id, leave_type_id),
+  CONSTRAINT fk_employee_leave_types_employee FOREIGN KEY (employee_id) REFERENCES employee_records(id) ON DELETE CASCADE,
+  CONSTRAINT fk_employee_leave_types_type FOREIGN KEY (leave_type_id) REFERENCES leave_types(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+SET @employee_leave_days_exists = (
+  SELECT COUNT(*)
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'employee_leave_types'
+    AND COLUMN_NAME = 'days_allowed'
+);
+
+SET @employee_leave_days_statement = IF(
+  @employee_leave_days_exists = 0,
+  'ALTER TABLE employee_leave_types ADD COLUMN days_allowed SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER leave_type_id',
+  'SELECT 1'
+);
+
+PREPARE employee_leave_days_migration FROM @employee_leave_days_statement;
+EXECUTE employee_leave_days_migration;
+DEALLOCATE PREPARE employee_leave_days_migration;
+
+CREATE TABLE IF NOT EXISTS employee_leaves (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   employee_id BIGINT UNSIGNED NOT NULL,
   created_by BIGINT UNSIGNED NOT NULL,
-  leave_type ENUM('annual','sick','maternity','paternity','unpaid','other') NOT NULL,
+  leave_type VARCHAR(80) NOT NULL,
   start_date DATE NOT NULL,
   end_date DATE NOT NULL,
   reason TEXT NOT NULL,
@@ -54,15 +108,6 @@ CREATE TABLE employee_leaves (
   CHECK (end_date >= start_date)
 ) ENGINE=InnoDB;
 
--- Default local administrator account:
--- Username: admin
--- Password: admin
--- Change this password before exposing the application beyond localhost.
-INSERT INTO users (username, display_name, password_hash, role, is_active)
-VALUES (
-  'admin',
-  'System Administrator',
-  '$2y$10$gjgp9EhSUq8aTprV3DzpOunILbfevm.l3xq2wG6C2d45YJOy.ZVqK',
-  'admin',
-  TRUE
-);
+ALTER TABLE employee_leaves
+  MODIFY leave_type VARCHAR(80) NOT NULL;
+
