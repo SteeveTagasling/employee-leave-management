@@ -9,13 +9,17 @@ const accountForm = document.getElementById('account-form');
 const accountFormError = document.getElementById('account-form-error');
 const employeeSelect = document.getElementById('account-employee-id');
 const employeeField = document.getElementById('account-employee-field');
+const adminDisplayNameField = document.getElementById('admin-display-name-field');
+const adminDisplayNameInput = document.getElementById('account-display-name');
 const accountPassword = document.getElementById('account-password');
 const accountStatusField = document.getElementById('account-status-field');
 const accountStatusSelect = document.getElementById('account-status');
 const saveAccountButton = document.getElementById('save-account');
 const addAccountButton = document.getElementById('add-account-button');
+const manageAdminButton = document.getElementById('manage-admin-button');
 let activeAccountRole = 'admin';
 let editingAccountId = null;
+let accountCreationRole = 'employee';
 
 function renderAccountRows(visibleAccounts, role) {
   const showUpdateAction = role === 'employee';
@@ -119,21 +123,30 @@ function renderAvailableEmployees() {
       </option>`).join('')}`;
 }
 
-function openAccountModal(account = null) {
+function openAccountModal(account = null, creationRole = 'employee') {
   accountForm.reset();
   accountFormError.classList.add('hidden');
   editingAccountId = account ? Number(account.id) : null;
   const isEditing = editingAccountId !== null;
+  accountCreationRole = creationRole;
+  const isAdminCreation = !isEditing && creationRole === 'admin';
 
   document.getElementById('account-modal-title').textContent = isEditing
     ? 'Update Employee Account'
-    : 'Create Employee Account';
+    : isAdminCreation
+      ? 'Create Admin Account'
+      : 'Create Employee Account';
   document.getElementById('account-modal-description').textContent = isEditing
     ? 'Update the username, password, or account status.'
-    : 'Link a login account to an employee record.';
-  employeeField.classList.toggle('hidden', isEditing);
-  employeeSelect.disabled = isEditing;
-  employeeSelect.required = !isEditing;
+    : isAdminCreation
+      ? 'Create a login account for an administrator.'
+      : 'Link a login account to an employee record.';
+  employeeField.classList.toggle('hidden', isEditing || isAdminCreation);
+  employeeSelect.disabled = isEditing || isAdminCreation;
+  employeeSelect.required = !isEditing && !isAdminCreation;
+  adminDisplayNameField.classList.toggle('hidden', !isAdminCreation);
+  adminDisplayNameInput.disabled = !isAdminCreation;
+  adminDisplayNameInput.required = isAdminCreation;
   accountStatusField.classList.toggle('hidden', !isEditing);
   document.getElementById('account-password-label').textContent = isEditing
     ? 'New password (optional)'
@@ -149,13 +162,20 @@ function openAccountModal(account = null) {
     document.getElementById('account-username').value = account.username;
     accountStatusSelect.value = Number(account.is_active) === 1 || account.is_active === true ? '1' : '0';
     saveAccountButton.disabled = false;
+  } else if (isAdminCreation) {
+    saveAccountButton.disabled = false;
   } else {
     renderAvailableEmployees();
   }
 
   accountModal.classList.remove('hidden');
   accountModal.classList.add('flex');
-  (isEditing ? document.getElementById('account-username') : employeeSelect).focus();
+  const firstField = isEditing
+    ? document.getElementById('account-username')
+    : isAdminCreation
+      ? adminDisplayNameInput
+      : employeeSelect;
+  firstField.focus();
 }
 
 function closeAccountModal() {
@@ -197,6 +217,7 @@ accountTabs.addEventListener('keydown', event => {
 });
 
 addAccountButton.addEventListener('click', () => openAccountModal());
+manageAdminButton.addEventListener('click', () => openAccountModal(null, 'admin'));
 accountTabPanes.addEventListener('click', event => {
   const button = event.target.closest('[data-update-account]');
   if (!button) return;
@@ -225,7 +246,9 @@ accountForm.addEventListener('submit', async event => {
   const formData = new FormData(accountForm);
   const accountData = Object.fromEntries(formData.entries());
   const isEditing = editingAccountId !== null;
+  const creationRole = accountCreationRole;
   if (isEditing) accountData.id = editingAccountId;
+  else accountData.role = creationRole;
   accountFormError.classList.add('hidden');
   saveAccountButton.disabled = true;
   saveAccountButton.textContent = isEditing ? 'Saving…' : 'Creating…';
@@ -242,10 +265,12 @@ accountForm.addEventListener('submit', async event => {
       ));
     } else {
       accounts.push(result.user);
-      activeAccountRole = 'employee';
-      availableEmployees = availableEmployees.filter(employee => (
-        Number(employee.id) !== Number(result.user.employee_id)
-      ));
+      activeAccountRole = result.user.role;
+      if (result.user.role === 'employee') {
+        availableEmployees = availableEmployees.filter(employee => (
+          Number(employee.id) !== Number(result.user.employee_id)
+        ));
+      }
     }
 
     renderAccounts(accountSearch.value);
@@ -256,8 +281,12 @@ accountForm.addEventListener('submit', async event => {
     accountFormError.classList.remove('hidden');
   } finally {
     saveAccountButton.disabled = false;
-    saveAccountButton.textContent = editingAccountId === null ? 'Create account' : 'Save changes';
-    if (editingAccountId === null) {
+    saveAccountButton.textContent = isEditing
+      ? 'Save changes'
+      : creationRole === 'admin'
+        ? 'Create admin account'
+        : 'Create account';
+    if (!isEditing && creationRole === 'employee') {
       renderAvailableEmployees();
     }
   }

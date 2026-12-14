@@ -111,3 +111,20 @@ CREATE TABLE IF NOT EXISTS employee_leaves (
 ALTER TABLE employee_leaves
   MODIFY leave_type VARCHAR(80) NOT NULL;
 
+CREATE TABLE IF NOT EXISTS attendance_records (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  employee_id BIGINT UNSIGNED NOT NULL,
+  attendance_date DATE NOT NULL,
+  time_in TIME NULL,
+  time_out TIME NULL,
+  status ENUM('present','late','absent') NOT NULL,
+  recorded_by BIGINT UNSIGNED NOT NULL,
+  updated_by BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_attendance_employee_date (employee_id, attendance_date),
+  CONSTRAINT fk_attendance_employee FOREIGN KEY (employee_id) REFERENCES employee_records(id) ON DELETE CASCADE,
+  CONSTRAINT fk_attendance_recorder FOREIGN KEY (recorded_by) REFERENCES users(id),
+  CONSTRAINT fk_attendance_updater FOREIGN KEY (updated_by) REFERENCES users(id)
+) ENGINE=InnoDB;
+

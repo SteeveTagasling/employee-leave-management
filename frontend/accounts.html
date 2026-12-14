@@ -20,12 +20,17 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <label class="sr-only" for="account-search">Search accounts</label>
         <input id="account-search" class="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Search name or employee no.">
-        <button id="add-account-button" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-[#102a56] px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-900">
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          <span>Add Account</span>
-        </button>
+        <div class="ml-auto flex flex-wrap items-center gap-2">
+          <button id="manage-admin-button" type="button" class="inline-flex items-center gap-1.5 border border-blue-200 bg-blue-100 px-3 py-2 text-sm font-semibold text-blue-950 transition hover:bg-blue-200">
+            <span>Manage Administrator</span>
+          </button>
+          <button id="add-account-button" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-[#102a56] px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-900">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Add Account</span>
+          </button>
+        </div>
       </div>
 
       <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -55,6 +60,13 @@
               <select id="account-employee-id" name="employee_id" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
                 <option value="">Loading employees…</option>
               </select>
+            </label>
+          </div>
+
+          <div id="admin-display-name-field" class="hidden">
+            <label class="block text-sm font-medium text-slate-700" for="account-display-name">
+              Administrator name
+              <input id="account-display-name" name="display_name" maxlength="150" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="Enter the administrator's name">
             </label>
           </div>
 

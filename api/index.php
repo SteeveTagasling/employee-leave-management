@@ -94,14 +94,42 @@ try {
         requireAdmin($user);
 
         $body = input();
-        $employeeId = (int)($body['employee_id'] ?? 0);
+        $role = strtolower(trim((string)($body['role'] ?? 'employee')));
         $username = trim((string)($body['username'] ?? ''));
         $password = (string)($body['password'] ?? '');
 
-        if ($employeeId < 1 || strlen($username) < 3 || strlen($username) > 60
+        if (!in_array($role, ['admin', 'employee'], true)
+            || strlen($username) < 3 || strlen($username) > 60
             || !preg_match('/^[A-Za-z0-9._-]+$/', $username)
             || strlen($password) < 8 || strlen($password) > 200) {
-            reply(422, ['error' => 'Select an employee, enter a valid username, and use a password with at least 8 characters.']);
+            reply(422, ['error' => 'Choose an account type, enter a valid username, and use a password with at least 8 characters.']);
+        }
+
+        if ($role === 'admin') {
+            $displayName = trim((string)($body['display_name'] ?? ''));
+            if ($displayName === '' || strlen($displayName) > 150) {
+                reply(422, ['error' => 'Enter an administrator name with no more than 150 characters.']);
+            }
+
+            try {
+                $insert = db()->prepare("INSERT INTO users (employee_id, username, display_name, password_hash, role, is_active) VALUES (NULL, ?, ?, ?, 'admin', 1)");
+                $insert->execute([$username, $displayName, password_hash($password, PASSWORD_DEFAULT)]);
+            } catch (PDOException $exception) {
+                if ($exception->getCode() === '23000') {
+                    reply(409, ['error' => 'That username is already in use.']);
+                }
+                throw $exception;
+            }
+
+            $accountId = (int)db()->lastInsertId();
+            $accountQuery = db()->prepare('SELECT u.id, u.username, u.employee_id, e.employee_no, COALESCE(e.full_name, u.display_name, u.username) AS full_name, u.role, u.is_active, u.created_at FROM users u LEFT JOIN employee_records e ON e.id=u.employee_id WHERE u.id=?');
+            $accountQuery->execute([$accountId]);
+            reply(201, ['user' => $accountQuery->fetch()]);
+        }
+
+        $employeeId = (int)($body['employee_id'] ?? 0);
+        if ($employeeId < 1) {
+            reply(422, ['error' => 'Select an employee for this account.']);
         }
 
         $employeeQuery = db()->prepare("SELECT employee.id, employee.full_name FROM employee_records employee LEFT JOIN users account ON account.employee_id=employee.id WHERE employee.id=? AND employee.employment_status='active' AND account.id IS NULL");
@@ -486,6 +514,131 @@ try {
         }
 
         reply(200, ['message' => 'Leave type removed.']);
+    }
+
+    if ($route === 'attendance' && $method === 'GET') {
+        requireAdmin($user);
+
+        $attendanceDate = trim((string)($_GET['date'] ?? ''));
+        $validDate = static fn(string $date): bool => (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+            && DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') === $date;
+        if (!$validDate($attendanceDate)) {
+            reply(422, ['error' => 'Choose a valid attendance date.']);
+        }
+
+        $stmt = db()->prepare("SELECT employee.id AS employee_id, employee.employee_no, employee.full_name, employee.department, employee.job_title, attendance.time_in, attendance.time_out, CASE WHEN leave_on_date.employee_id IS NOT NULL THEN 'on_leave' ELSE COALESCE(attendance.status, '') END AS status, CASE WHEN leave_on_date.employee_id IS NOT NULL THEN 1 ELSE 0 END AS on_leave FROM employee_records employee LEFT JOIN attendance_records attendance ON attendance.employee_id=employee.id AND attendance.attendance_date=? LEFT JOIN (SELECT DISTINCT employee_id FROM employee_leaves WHERE start_date<=? AND end_date>=?) leave_on_date ON leave_on_date.employee_id=employee.id WHERE employee.employment_status='active' ORDER BY employee.full_name");
+        $stmt->execute([$attendanceDate, $attendanceDate, $attendanceDate]);
+        reply(200, ['attendance_date' => $attendanceDate, 'attendance' => $stmt->fetchAll()]);
+    }
+
+    if ($route === 'attendance' && $method === 'PUT') {
+        requireAdmin($user);
+
+        $body = input();
+        $attendanceDate = trim((string)($body['attendance_date'] ?? ''));
+        $records = $body['records'] ?? null;
+        $validDate = static fn(string $date): bool => (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+            && DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') === $date;
+        if (!$validDate($attendanceDate) || !is_array($records) || count($records) > 1000) {
+            reply(422, ['error' => 'Provide a valid attendance date and employee records.']);
+        }
+
+        $validTime = static fn(?string $time): bool => $time === null
+            || (bool)preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $time);
+        $activeEmployeeQuery = db()->prepare("SELECT id FROM employee_records WHERE id=? AND employment_status='active'");
+        $leaveQuery = db()->prepare('SELECT id FROM employee_leaves WHERE employee_id=? AND start_date<=? AND end_date>=? LIMIT 1');
+        $normalizedRecords = [];
+        $seenEmployeeIds = [];
+
+        foreach ($records as $record) {
+            if (!is_array($record)) {
+                reply(422, ['error' => 'An attendance record is invalid.']);
+            }
+
+            $employeeId = (int)($record['employee_id'] ?? 0);
+            $status = strtolower(trim((string)($record['status'] ?? '')));
+            $timeIn = trim((string)($record['time_in'] ?? ''));
+            $timeOut = trim((string)($record['time_out'] ?? ''));
+            $timeIn = $timeIn === '' ? null : $timeIn;
+            $timeOut = $timeOut === '' ? null : $timeOut;
+
+            if ($employeeId < 1 || isset($seenEmployeeIds[$employeeId])
+                || !in_array($status, ['', 'present', 'late', 'absent'], true)
+                || !$validTime($timeIn) || !$validTime($timeOut)) {
+                reply(422, ['error' => 'Check the employee, attendance status, and time values.']);
+            }
+            $seenEmployeeIds[$employeeId] = true;
+
+            if (in_array($status, ['present', 'late'], true) && $timeIn === null) {
+                reply(422, ['error' => 'Enter a Time In for employees marked Present or Late.']);
+            }
+            if ($timeOut !== null && $timeIn === null) {
+                reply(422, ['error' => 'Enter a Time In before entering a Time Out.']);
+            }
+            if ($timeIn !== null && $timeOut !== null && substr($timeOut, 0, 5) < substr($timeIn, 0, 5)) {
+                reply(422, ['error' => 'Time Out cannot be earlier than Time In.']);
+            }
+            if ($status === '' && ($timeIn !== null || $timeOut !== null)) {
+                reply(422, ['error' => 'Choose an attendance status when entering times.']);
+            }
+            if ($status === 'absent') {
+                $timeIn = null;
+                $timeOut = null;
+            }
+
+            $activeEmployeeQuery->execute([$employeeId]);
+            if (!$activeEmployeeQuery->fetch()) {
+                reply(422, ['error' => 'Attendance can only be recorded for active employees.']);
+            }
+
+            $leaveQuery->execute([$employeeId, $attendanceDate, $attendanceDate]);
+            if ($leaveQuery->fetch()) {
+                if ($status !== '') {
+                    reply(409, ['error' => 'This employee has a leave record for the selected date.']);
+                }
+                continue;
+            }
+
+            $normalizedRecords[] = [
+                'employee_id' => $employeeId,
+                'time_in' => $timeIn,
+                'time_out' => $timeOut,
+                'status' => $status,
+            ];
+        }
+
+        $pdo = db();
+        try {
+            $pdo->beginTransaction();
+            $delete = $pdo->prepare('DELETE FROM attendance_records WHERE employee_id=? AND attendance_date=?');
+            $save = $pdo->prepare('INSERT INTO attendance_records (employee_id, attendance_date, time_in, time_out, status, recorded_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE time_in=VALUES(time_in), time_out=VALUES(time_out), status=VALUES(status), updated_by=VALUES(updated_by), updated_at=CURRENT_TIMESTAMP');
+
+            foreach ($normalizedRecords as $record) {
+                if ($record['status'] === '') {
+                    $delete->execute([$record['employee_id'], $attendanceDate]);
+                    continue;
+                }
+
+                $save->execute([
+                    $record['employee_id'],
+                    $attendanceDate,
+                    $record['time_in'],
+                    $record['time_out'],
+                    $record['status'],
+                    $user['id'],
+                    $user['id'],
+                ]);
+            }
+
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+
+        reply(200, ['message' => 'Attendance saved.']);
     }
 
     if ($route === 'leaves' && $method === 'GET') {
