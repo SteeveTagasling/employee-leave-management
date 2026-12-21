@@ -9,6 +9,7 @@ const leaveTypeFormError = document.getElementById('leave-type-form-error');
 const saveLeaveTypeButton = document.getElementById('save-leave-type');
 const addLeaveTypeButton = document.getElementById('add-leave-type-button');
 const showLeaveTypesButton = document.getElementById('show-leave-types-button');
+const deductionSelect = document.getElementById('leave-type-deduction');
 let editingLeaveTypeId = null;
 
 function renderLeaveTypes() {
@@ -16,7 +17,7 @@ function renderLeaveTypes() {
 
   if (managedLeaveTypes.length === 0) {
     leaveTypesList.innerHTML = `
-      <tr><td colspan="4" class="py-5 text-center text-sm text-slate-400">No leave types found.</td></tr>`;
+      <tr><td colspan="5" class="py-5 text-center text-sm text-slate-400">No leave types found.</td></tr>`;
     return;
   }
 
@@ -30,6 +31,7 @@ function renderLeaveTypes() {
         <td class="font-medium text-slate-800">${escapeHTML(leaveType.name)}</td>
         <td><span class="${statusClass}">${active ? 'Active' : 'Inactive'}</span></td>
         <td>${points}</td>
+        <td>${leaveType.deduct_from === 'vacation' ? 'Vacation Leave' : leaveType.deduct_from === 'sick' ? 'Sick Leave' : 'None'}</td>
         <td>
           <div class="flex items-center justify-center gap-1">
             <button type="button" data-update-leave-type="${Number(leaveType.id)}" class="inline-flex items-center bg-orange-500 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-orange-600">
@@ -77,13 +79,14 @@ function setLeaveTypeModalMode(leaveType = null) {
   const isEditing = editingLeaveTypeId !== null;
   document.getElementById('leave-type-modal-title').textContent = isEditing ? 'Update Leave Type' : 'Add Leave Type';
   document.getElementById('leave-type-modal-description').textContent = isEditing
-    ? 'Update the leave type name or points.'
+    ? 'Update the name, points or balance to deduct from.'
     : 'Add a type for administrators to select.';
   saveLeaveTypeButton.textContent = isEditing ? 'Save changes' : 'Save type';
 
   if (leaveType) {
     document.getElementById('leave-type-name').value = leaveType.name;
     document.getElementById('leave-type-points').value = Number(leaveType.points || 0).toFixed(2);
+    deductionSelect.value = leaveType.deduct_from;
   }
 }
 
@@ -212,7 +215,7 @@ api('/leave-types')
   })
   .catch(error => {
     leaveTypesList.innerHTML = `
-      <tr><td colspan="4" class="py-5 text-center text-sm text-red-600">Could not load leave types.</td></tr>`;
+      <tr><td colspan="5" class="py-5 text-center text-sm text-red-600">Could not load leave types.</td></tr>`;
     leaveTypeCount.textContent = 'Leave types unavailable';
     showPageError(error.message);
   });

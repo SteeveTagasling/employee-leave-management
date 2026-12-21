@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Leave Records | Public Service Leave</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./assets/css/leave-card.css">
   </head>
   <body class="min-h-screen bg-slate-50 font-sans text-slate-900">
     <div id="site-navbar"></div>
@@ -13,76 +14,145 @@
       <div>
         <p class="text-sm text-slate-500">Administration / Leave Records</p>
         <h1 class="mt-2 text-xl font-semibold">Leave Records</h1>
-        <p class="mt-1 text-sm text-slate-500">Record and review leave entered by administrators.</p>
+        <p class="mt-1 text-sm text-slate-500">Select an employee and choose Add card entry to record leave.</p>
       </div>
 
       <p id="page-error" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
-      <p id="page-success" class="hidden rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700" role="status"></p>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <label class="sr-only" for="leave-search">Search leave records</label>
-        <input id="leave-search" type="search" class="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Search employee or leave type">
-        <div class="flex flex-wrap items-center gap-2">
+        <label class="sr-only" for="leave-search">Search employees by name, number, position or station</label>
+        <input id="leave-search" type="search" class="w-full max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" placeholder="Search employees">
+        <div class="flex flex-wrap gap-2">
           <button id="show-leave-types-button" type="button" class="rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-900 transition hover:bg-blue-50" aria-expanded="false" aria-controls="leave-types-modal">Show Leave Types</button>
-          <button id="record-leave-button" type="button" class="rounded-lg bg-[#102a56] px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-900">Record Leave</button>
+          <button id="import-leave-card" type="button" class="rounded-lg bg-[#102a56] px-3 py-2 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-50" title="Import employees, leave records and balances from Excel (.xlsx)">Import Leave Card</button>
+          <input id="leave-card-file" type="file" accept=".xlsx" hidden>
         </div>
       </div>
+      <div id="leave-import-result" class="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-slate-800" role="status" hidden></div>
 
       <section class="overflow-hidden border border-slate-200 bg-white shadow-sm">
-        <div id="leave-tabs" class="flex flex-wrap gap-1 border-b border-slate-200 px-3 pt-3" role="tablist" aria-label="Recorded leave by type"></div>
-        <div id="leave-tab-panes">
-          <p class="py-8 text-center text-slate-400">Loading leave records…</p>
+        <div class="employee-navigation">
+          <button id="previous-employees" type="button" aria-label="Previous employees" aria-controls="leave-tabs" disabled>
+            <span>Previous</span>
+          </button>
+          <div id="leave-tabs" role="tablist" aria-label="Employees"></div>
+          <button id="next-employees" type="button" aria-label="Next employees" aria-controls="leave-tabs" disabled>
+            <span>Next</span>
+          </button>
         </div>
+        <p id="employee-message" class="py-8 text-center text-slate-500" role="status">Loading employees…</p>
+        <div id="leave-tab-panes" role="tabpanel" tabindex="0" hidden>
+          <div class="card-tools">
+            <p id="card-help">Click an entry under Particulars to add or edit days.</p>
+            <select id="card-year" aria-label="Jump to year" hidden></select>
+            <button type="button" id="add-card-entry" disabled>+ Add card entry</button>
+            <button type="button" id="print-card" disabled>Print card</button>
+          </div>
+          <article class="leave-card">
+            <header>
+              <p>DEPARTMENT OF JUSTICE</p>
+              <h2>LEAVE CARD</h2>
+              <dl>
+                <div><dt>Name</dt><dd id="card-name"></dd></div>
+                <div><dt>Assumed Office</dt><dd id="card-hired"></dd></div>
+                <div><dt>Division / Office</dt><dd id="card-office"></dd></div>
+              </dl>
+            </header>
+            <p id="card-warning" hidden></p>
+            <div class="card-grid" tabindex="0" role="region" aria-label="Leave card entries in days">
+              <table aria-label="Employee leave card">
+                <colgroup><col style="width:15%"><col style="width:15%"></colgroup>
+                <colgroup span="4" style="width:7%"></colgroup>
+                <colgroup span="4" style="width:7%"></colgroup>
+                <colgroup><col style="width:14%"></colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col" rowspan="2">Period</th><th scope="col" rowspan="2">Particulars</th>
+                    <th scope="colgroup" colspan="4" class="vacation-group">Vacation leave</th>
+                    <th scope="colgroup" colspan="4" class="sick-group">Sick leave</th>
+                    <th scope="col" rowspan="2">Remarks</th>
+                  </tr>
+                  <tr>
+                    <th scope="col">Earned</th>
+                    <th scope="col" title="Absence or undertime with pay"><span>Abs. / Undertime </span>With pay</th>
+                    <th scope="col" title="Absence or undertime without pay"><span>Abs. / Undertime </span>Without pay</th>
+                    <th scope="col">Balance</th>
+                    <th scope="col">Earned</th>
+                    <th scope="col" title="Absence or undertime with pay"><span>Abs. / Undertime </span>With pay</th>
+                    <th scope="col" title="Absence or undertime without pay"><span>Abs. / Undertime </span>Without pay</th>
+                    <th scope="col">Balance</th>
+                  </tr>
+                </thead>
+                <tbody id="leave-history-rows" aria-live="polite"></tbody>
+                <tfoot id="card-totals"></tfoot>
+              </table>
+            </div>
+            <footer>
+              <p>Prepared by</p>
+              <p>Noted by</p>
+            </footer>
+          </article>
+        </div>
+      </section>
+
+      <section class="card-allowances" aria-labelledby="allowance-title" hidden>
+        <div class="allowance-heading">
+          <h2 id="allowance-title">Remaining leave days <span id="allowance-print-year"></span></h2>
+          <label>Year <select id="allowance-year"></select></label>
+        </div>
+        <dl id="allowance-list" aria-live="polite"></dl>
+        <p id="allowance-note"></p>
       </section>
     </main>
 
-    <div id="leave-record-modal" class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="leave-record-modal-title">
-      <section class="my-auto w-full max-w-lg overflow-hidden bg-white shadow-2xl">
-        <div class="flex items-start justify-between gap-4 bg-[#102a56] px-5 py-4 text-white">
-          <div>
-            <h2 id="leave-record-modal-title" class="text-lg font-semibold">Record Employee Leave</h2>
-            <p class="mt-1 text-sm text-blue-100">Enter leave details for an employee.</p>
+    <dialog id="card-dialog" aria-labelledby="card-dialog-title">
+      <form id="card-form">
+        <header>
+          <h2 id="card-dialog-title"></h2>
+          <p id="card-entry-employee"></p>
+        </header>
+        <section class="entry-balances" aria-labelledby="entry-balances-title" aria-live="polite" aria-atomic="true">
+          <h3 id="entry-balances-title">Available points<small id="entry-preview-label" hidden>After this leave</small></h3>
+          <dl>
+            <div><dt>Vacation Leave</dt><dd id="entry-vacation-balance"></dd></div>
+            <div><dt>Sick Leave</dt><dd id="entry-sick-balance"></dd></div>
+          </dl>
+        </section>
+        <div class="entry-fields">
+          <p id="card-error" role="alert" hidden></p>
+          <p id="linked-leave" hidden></p>
+          <fieldset id="card-details">
+            <div class="entry-dates">
+              <label>Start date<input required type="date" name="start_date"></label>
+              <label>End date (optional)<input type="date" name="end_date"></label>
+            </div>
+            <div class="allocation-heading">
+              <label for="card-particulars">Particulars</label>
+              <span id="card-weekdays" role="status"></span>
+            </div>
+            <div id="card-splits">
+              <div class="card-split">
+                <select id="card-particulars" name="particulars" required></select>
+                <label hidden><input type="number" min="1" step="1" aria-label="Days for first leave type"> days</label>
+              </div>
+            </div>
+            <button type="button" id="add-card-type" hidden>+ Add leave type</button>
+            <label>Remarks<input name="remarks" maxlength="2000"></label>
+          </fieldset>
+          <p id="card-amount-help" role="status"></p>
+          <div id="card-amounts"></div>
+          <p id="card-limit" role="status" hidden></p>
+          <div class="entry-actions">
+            <button type="button" id="delete-card-entry" hidden>Delete record</button>
+            <button type="button" id="cancel-card-entry">Cancel</button>
+            <button type="submit" id="save-card-entry" aria-describedby="card-limit">Save entry</button>
           </div>
-          <button id="close-leave-record-modal" type="button" class="rounded px-2 text-xl text-white/80 hover:bg-white/10" aria-label="Close form">&times;</button>
         </div>
-        <form id="leave-form" class="space-y-4 p-5">
-          <div id="leave-form-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></div>
-          <label class="block text-sm font-medium text-slate-700" for="employee-id">
-            Employee
-            <select id="employee-id" name="employee_id" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
-              <option value="">Loading employees…</option>
-            </select>
-          </label>
-          <label class="block text-sm font-medium text-slate-700" for="leave-type-select">
-            Leave type
-            <select id="leave-type-select" name="leave_type" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
-              <option value="">Loading leave types…</option>
-            </select>
-          </label>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <label class="block text-sm font-medium text-slate-700" for="start-date">
-              Start date
-              <input id="start-date" name="start_date" type="date" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
-            </label>
-            <label class="block text-sm font-medium text-slate-700" for="end-date">
-              End date
-              <input id="end-date" name="end_date" type="date" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
-            </label>
-          </div>
-          <label class="block text-sm font-medium text-slate-700" for="leave-note">
-            Note
-            <textarea id="leave-note" name="reason" rows="3" required class="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="Add a short note"></textarea>
-          </label>
-          <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
-            <button id="cancel-leave-record" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
-            <button id="save-leave" type="submit" class="rounded-lg bg-[#102a56] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60">Save leave record</button>
-          </div>
-        </form>
-      </section>
-    </div>
+      </form>
+    </dialog>
 
     <div id="leave-types-modal" class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="leave-types-modal-title">
-      <section class="my-auto w-full max-w-xl overflow-hidden bg-white shadow-2xl">
+      <section class="my-auto w-full max-w-3xl overflow-hidden bg-white shadow-2xl">
         <div class="flex items-start justify-between gap-4 bg-[#102a56] px-5 py-4 text-white">
           <div>
             <h2 id="leave-types-modal-title" class="text-lg font-semibold">Leave Types</h2>
@@ -97,10 +167,10 @@
         <div class="max-h-80 overflow-y-auto">
           <table class="w-full border-collapse text-center text-sm [&_th]:px-3 [&_th]:py-2.5 [&_th]:font-medium [&_th]:text-white/90 [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-4 [&_td]:py-3">
             <thead class="bg-[#102a56] text-xs tracking-wide text-white">
-              <tr><th>Leave type</th><th>Status</th><th>Points</th><th>Action</th></tr>
+              <tr><th>Leave type</th><th>Status</th><th>Points</th><th>Deduct from</th><th>Action</th></tr>
             </thead>
             <tbody id="leave-types-list">
-              <tr><td colspan="4" class="py-5 text-center text-slate-400">Loading leave types…</td></tr>
+              <tr><td colspan="5" class="py-5 text-center text-slate-400">Loading leave types…</td></tr>
             </tbody>
           </table>
         </div>
@@ -126,6 +196,15 @@
             Points
             <input id="leave-type-points" name="points" type="number" min="0" max="9999.99" step="0.01" value="0" required class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100" placeholder="e.g. 1">
           </label>
+          <label class="block text-sm font-medium text-slate-700" for="leave-type-deduction">
+            Deduct from
+            <select id="leave-type-deduction" name="deduct_from" required class="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100">
+              <option value="none">No automatic deduction</option>
+              <option value="vacation">Vacation Leave</option>
+              <option value="sick">Sick Leave</option>
+            </select>
+          </label>
+          <p class="text-xs text-slate-500">Points apply per weekday assigned to this type in Particulars. Existing entries keep their saved amounts.</p>
           <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
             <button id="cancel-leave-type-form" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
             <button id="save-leave-type" type="submit" class="rounded-lg bg-[#102a56] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60">Save type</button>
@@ -138,6 +217,8 @@
     <script src="./assets/js/layout.js"></script>
     <script src="./assets/js/navbar.js"></script>
     <script src="./assets/js/leave-types.js"></script>
+    <script src="./assets/js/leave-import.js"></script>
+    <script src="./assets/js/leave-card.js"></script>
     <script src="./assets/js/leave.js"></script>
   </body>
 </html>

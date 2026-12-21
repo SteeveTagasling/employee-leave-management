@@ -15,6 +15,7 @@ const nextButton = document.getElementById('next-page');
 const addEmployeeButton = document.getElementById('add-employee-button');
 const employeeModal = document.getElementById('employee-modal');
 const employeeForm = document.getElementById('employee-form');
+const fullNameInput = document.getElementById('full-name');
 const employeeFormError = document.getElementById('employee-form-error');
 const saveEmployeeButton = document.getElementById('save-employee');
 const assignLeaveModal = document.getElementById('assign-leave-modal');
@@ -44,7 +45,7 @@ function openEmployeeModal(employee = null) {
 
   if (employee) {
     document.getElementById('employee-no').value = employee.employee_no || '';
-    document.getElementById('full-name').value = employee.full_name || '';
+    fullNameInput.value = employee.full_name || '';
     document.getElementById('department').value = employee.department || '';
     document.getElementById('job-title').value = employee.job_title || '';
     document.getElementById('email').value = employee.email || '';
@@ -548,8 +549,20 @@ document.addEventListener('keydown', event => {
   else if (!employeeModal.classList.contains('hidden')) closeEmployeeModal();
 });
 
+function formatFullNameInput() {
+  fullNameInput.value = fullNameInput.value.trim().replace(/\s+/gu, ' ')
+    .replace(/[\p{L}\p{M}]+/gu, word => {
+      const upper = word.toUpperCase();
+      if (['II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX'].includes(upper)) return upper;
+      if (/^\p{Lu}\p{Ll}+(?:\p{Lu}\p{Ll}+)+$/u.test(word)) return word;
+      return word.toLowerCase().replace(/^\p{L}/u, first => first.toUpperCase());
+    });
+}
+
+fullNameInput.addEventListener('blur', formatFullNameInput);
 employeeForm.addEventListener('submit', async event => {
   event.preventDefault();
+  formatFullNameInput();
 
   const formData = new FormData(employeeForm);
   const employeeRecord = Object.fromEntries(formData.entries());
@@ -598,13 +611,18 @@ employeeForm.addEventListener('submit', async event => {
   }
 });
 
-api('/employees')
-  .then(data => {
+async function loadEmployeePage(firstId) {
+  try {
+    const data = await api('/employees');
     employees = data.employees || [];
-    selectedEmployeeId = employees.length > 0 ? employees[0].id : null;
+    selectedEmployeeId = firstId ?? employees[0]?.id ?? null;
+    if (firstId) {
+      employeeSearch.value = '';
+      const index = getFilteredEmployees().findIndex(employee => Number(employee.id) === Number(firstId));
+      currentPage = Math.floor(Math.max(0, index) / pageSize) + 1;
+    }
     renderEmployees();
-  })
-  .catch(error => {
+  } catch (error) {
     employeeTableBody.innerHTML = `
       <tr>
         <td colspan="6" class="px-4 py-10 text-center text-red-600">
@@ -617,4 +635,8 @@ api('/employees')
       </div>`;
     employeeCount.textContent = 'Employee records unavailable';
     showPageError(error.message);
-  });
+  }
+}
+
+setupLeaveImport(loadEmployeePage);
+loadEmployeePage();

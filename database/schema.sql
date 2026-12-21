@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS leave_types (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(80) NOT NULL UNIQUE,
   points DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  deduct_from ENUM('none','vacation','sick') NOT NULL DEFAULT 'none',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -63,6 +64,26 @@ SET @leave_type_points_statement = IF(
 PREPARE leave_type_points_migration FROM @leave_type_points_statement;
 EXECUTE leave_type_points_migration;
 DEALLOCATE PREPARE leave_type_points_migration;
+
+SET @add_deduction = NOT EXISTS (
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leave_types' AND COLUMN_NAME = 'deduct_from'
+);
+SET @deduction_sql = IF(@add_deduction,
+  'ALTER TABLE leave_types ADD COLUMN deduct_from ENUM(''none'',''vacation'',''sick'') NOT NULL DEFAULT ''none'' AFTER points',
+  'SELECT 1'
+);
+PREPARE deduction_migration FROM @deduction_sql;
+EXECUTE deduction_migration;
+DEALLOCATE PREPARE deduction_migration;
+
+UPDATE leave_types
+SET deduct_from = CASE
+  WHEN LOWER(TRIM(name)) IN ('annual', 'annual leave', 'vacation', 'vacation leave', 'vl') THEN 'vacation'
+  WHEN LOWER(TRIM(name)) IN ('sick', 'sick leave', 'sl') THEN 'sick'
+  ELSE 'none'
+END
+WHERE @add_deduction = 1;
 
 CREATE TABLE IF NOT EXISTS employee_leave_types (
   employee_id BIGINT UNSIGNED NOT NULL,
@@ -111,20 +132,56 @@ CREATE TABLE IF NOT EXISTS employee_leaves (
 ALTER TABLE employee_leaves
   MODIFY leave_type VARCHAR(80) NOT NULL;
 
-CREATE TABLE IF NOT EXISTS attendance_records (
+CREATE TABLE IF NOT EXISTS leave_card_entries (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   employee_id BIGINT UNSIGNED NOT NULL,
-  attendance_date DATE NOT NULL,
-  time_in TIME NULL,
-  time_out TIME NULL,
-  status ENUM('present','late','absent') NOT NULL,
-  recorded_by BIGINT UNSIGNED NOT NULL,
+  leave_id BIGINT UNSIGNED NULL UNIQUE,
+  start_date DATE NULL,
+  end_date DATE NULL,
+  particulars VARCHAR(255) NULL,
+  allocations JSON NULL,
+  remarks TEXT NULL,
+  vacation_earned DECIMAL(9,3) NULL,
+  vacation_paid DECIMAL(9,3) NULL,
+  vacation_unpaid DECIMAL(9,3) NULL,
+  sick_earned DECIMAL(9,3) NULL,
+  sick_paid DECIMAL(9,3) NULL,
+  sick_unpaid DECIMAL(9,3) NULL,
   updated_by BIGINT UNSIGNED NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_attendance_employee_date (employee_id, attendance_date),
-  CONSTRAINT fk_attendance_employee FOREIGN KEY (employee_id) REFERENCES employee_records(id) ON DELETE CASCADE,
-  CONSTRAINT fk_attendance_recorder FOREIGN KEY (recorded_by) REFERENCES users(id),
-  CONSTRAINT fk_attendance_updater FOREIGN KEY (updated_by) REFERENCES users(id)
+  CONSTRAINT fk_card_employee FOREIGN KEY (employee_id) REFERENCES employee_records(id),
+  CONSTRAINT fk_card_leave FOREIGN KEY (leave_id) REFERENCES employee_leaves(id) ON DELETE CASCADE,
+  CONSTRAINT fk_card_editor FOREIGN KEY (updated_by) REFERENCES users(id),
+  CHECK (leave_id IS NOT NULL OR (start_date IS NOT NULL AND end_date >= start_date AND particulars IS NOT NULL))
 ) ENGINE=InnoDB;
 
+SET @allocation_sql = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leave_card_entries' AND COLUMN_NAME = 'allocations'),
+  'SELECT 1',
+  'ALTER TABLE leave_card_entries ADD COLUMN allocations JSON NULL AFTER particulars'
+);
+PREPARE allocation_migration FROM @allocation_sql;
+EXECUTE allocation_migration;
+DEALLOCATE PREPARE allocation_migration;
+
+CREATE TABLE IF NOT EXISTS leave_card_history (
+  employee_id BIGINT UNSIGNED NOT NULL,
+  source_row INT UNSIGNED NOT NULL,
+  card_year SMALLINT UNSIGNED NOT NULL,
+  period_label VARCHAR(255) NOT NULL,
+  particulars VARCHAR(255) NULL,
+  vacation_earned DECIMAL(9,3) NULL,
+  vacation_paid DECIMAL(9,3) NULL,
+  vacation_unpaid DECIMAL(9,3) NULL,
+  vacation_balance DECIMAL(9,3) NULL,
+  sick_earned DECIMAL(9,3) NULL,
+  sick_paid DECIMAL(9,3) NULL,
+  sick_unpaid DECIMAL(9,3) NULL,
+  sick_balance DECIMAL(9,3) NULL,
+  remarks TEXT NULL,
+  vacation_error BOOLEAN NOT NULL DEFAULT FALSE,
+  sick_error BOOLEAN NOT NULL DEFAULT FALSE,
+  PRIMARY KEY (employee_id, source_row),
+  CONSTRAINT fk_card_history_employee FOREIGN KEY (employee_id) REFERENCES employee_records(id)
+) ENGINE=InnoDB;

@@ -35,7 +35,7 @@ const session = {
 
 async function api(path, options = {}) {
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers || {})
   };
 
